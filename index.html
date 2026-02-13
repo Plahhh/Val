@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <title>XYй</title>
+    <style>
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            background-color: #fff5f7;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        button {
+            padding: 20px 40px;
+            font-size: 24px;
+            border-radius: 10px;
+            border: none;
+            background-color: #ff4d6d;
+            color: white;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            font-family: sans-serif;
+        }
+
+        button:hover {
+            background-color: #c9184a;
+        }
+
+        canvas {
+            display: none;
+        }
+
+        .active-canvas {
+            display: block;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <button id="drawBtn">нажми-ка</button>
+        <canvas id="heartCanvas" width="835" height="400"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('heartCanvas');
+        const ctx = canvas.getContext('2d');
+        const btn = document.getElementById('drawBtn');
+
+        const colors = ['#ff4d6d', '#ff758f', '#c9184a', '#ffb3c1', '#5a189a', '#ff85a1'];
+        let activeHearts = [];
+
+        btn.addEventListener('click', () => {
+            btn.style.display = 'none';
+            canvas.classList.add('active-canvas');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            activeHearts = [];
+
+            drawHeart(canvas.width / 2, canvas.height / 2, 13, '#ff4d6d', () => {
+                spawnSmallHearts(() => {
+                    startGlobalAnimation();
+                });
+            });
+        });
+
+        function drawHeart(centerX, centerY, scale, color, onComplete) {
+            let t = 0;
+            const speed = 0.1;
+            const isMainHeart = centerX === canvas.width / 2;
+
+            function animate() {
+                ctx.beginPath();
+                ctx.strokeStyle = color;
+                ctx.fillStyle = color;
+                ctx.lineWidth = 2;
+
+                for (let i = 0; i <= t; i += 0.05) {
+                    const x = centerX + scale * (16 * Math.pow(Math.sin(i), 3));
+                    const y = centerY - scale * (11 * Math.cos(i) - 5 * Math.cos(2 * i) - 2 * Math.cos(3 * i) - Math.cos(4 * i));
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+
+                ctx.stroke();
+                t += speed;
+
+                if (t <= 2 * Math.PI) {
+                    requestAnimationFrame(animate);
+                } else {
+                    ctx.fill();
+                    if (isMainHeart) {
+                        ctx.strokeStyle = "black";
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
+                    if (onComplete) onComplete();
+                }
+            }
+            animate();
+        }
+        function spawnSmallHearts(onAllDone) {
+            const smallHeartsData = [
+                { x: 70, y: 50, s: 3.8 },
+                { x: 750, y: 100, s: 4 },
+                { x: 150, y: 270, s: 3 },
+                { x: 650, y: 300, s: 3.5 },
+                { x: 417, y: 70, s: 2 }
+            ];
+            let index = 0;
+
+            function next() {
+                if (index < smallHeartsData.length) {
+                    const h = smallHeartsData[index];
+                    const randomColor = colors[Math.floor(Math.random() * colors.length)];
+                    activeHearts.push({ x: h.x, y: h.y, baseScale: h.s, color: randomColor });
+                    index++;
+                    drawHeart(h.x, h.y, h.s, randomColor, next);
+                } else {
+                    if (onAllDone) onAllDone();
+                }
+            }
+            next();
+        }
+
+        function drawStaticHeart(centerX, centerY, scale, color, withStroke = false) {
+            ctx.beginPath();
+            ctx.fillStyle = color;
+            for (let t = 0; t <= Math.PI * 2; t += 0.1) {
+                const x = centerX + scale * (16 * Math.pow(Math.sin(t), 3));
+                const y = centerY - scale * (11 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+                if (t === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.fill();
+            
+            if (withStroke) {
+                ctx.strokeStyle = "black";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+
+        function startGlobalAnimation() {
+            function frame() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                drawStaticHeart(canvas.width / 2, canvas.height / 2, 13, '#ff4d6d', true);
+
+                const time = Date.now() * 0.005;
+                activeHearts.forEach(h => {
+                    const pulseScale = h.baseScale + Math.sin(time + h.x) * 0.5;
+                    drawStaticHeart(h.x, h.y, pulseScale, h.color);
+                });
+
+                drawRays();
+                drawText();
+
+                requestAnimationFrame(frame);
+            }
+            frame();
+        }
+
+        function drawText() {
+            ctx.font = "bold 22px Arial";
+            ctx.fillStyle = "white";
+            ctx.textAlign = "center";
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = "rgba(0,0,0,0.4)";
+            ctx.fillText("с днем святого валентина нах!!!", canvas.width / 2, canvas.height / 2 - 10);
+            ctx.shadowBlur = 0;
+        }
+
+        function drawRays() {
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const scale = 13;
+            const rayLength = 20;
+            const rayDistance = 10;
+            ctx.strokeStyle = "#FFD700";
+            ctx.lineWidth = 3;
+            ctx.lineCap = "round";
+
+            for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 8) {
+                const xBase = 16 * Math.pow(Math.sin(angle), 3);
+                const yBase = -(11 * Math.cos(angle) - 5 * Math.cos(2 * angle) - 2 * Math.cos(3 * angle) - Math.cos(4 * angle));
+                const startX = centerX + xBase * (scale + rayDistance / 10);
+                const startY = centerY + yBase * (scale + rayDistance / 10);
+                const endX = centerX + xBase * (scale + (rayDistance + rayLength) / 10);
+                const endY = centerY + yBase * (scale + (rayDistance + rayLength) / 10);
+                ctx.beginPath();
+                ctx.moveTo(startX, startY);
+                ctx.lineTo(endX, endY);
+                ctx.stroke();
+            }
+        }
+    </script>
+</body>
+
+</html>
